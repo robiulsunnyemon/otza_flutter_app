@@ -388,7 +388,7 @@ class ProfileView extends GetView<ProfileController> {
                         _SettingsRow(
                           icon: Icons.psychology_outlined,
                           title: 'Neural Model Update',
-                          subtitle: 'v4.2.1 · Edge AI Classifier',
+                          subtitle: 'TFLite offline · Gemini online',
                           showArrow: true,
                           onTap: controller.openNeuralModelUpdater,
                         ),
@@ -543,7 +543,7 @@ class ProfileView extends GetView<ProfileController> {
                     // Footer Info
                     Center(
                       child: Text(
-                        'OTZAR APP v2.4.1 · BUILD 2026.08 · NEURAL ENGINE v4.2 · AES-256 ENCRYPTED',
+                        'OTZAR APP v2.4.1 · BUILD 2026.08 · NEURAL ENGINE v4.2 · LOCAL VAULT',
                         style: AppTypography.monoFooter.copyWith(
                           color: AppColors.muted,
                           fontSize: 7.5,

@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../../../core/utils/geo_parse.dart';
 import '../../../data/models/user_model.dart';
 import '../../../data/services/storage_service.dart';
+import '../../../data/services/tflite_classifier_service.dart';
 import '../../../routes/app_pages.dart';
 import '../../main_nav/controllers/main_nav_controller.dart';
 import '../../profile/controllers/profile_controller.dart';
@@ -102,7 +104,7 @@ class HomeController extends GetxController {
         if (log['synced'] != true) {
           unSynced++;
         }
-        totalVal += 600.0;
+        totalVal += _estimateForLog(log);
 
         final photos = log['photos'] as List<dynamic>?;
         final photoPath = (photos != null && photos.isNotEmpty) ? photos.first.toString() : null;
@@ -133,6 +135,14 @@ class HomeController extends GetxController {
       pendingSyncCount.value = extraPending;
       recentScans.clear();
     }
+  }
+
+  double _estimateForLog(Map<String, dynamic> log) {
+    if (!Get.isRegistered<TfliteClassifierService>()) return 0;
+    final classifier = Get.find<TfliteClassifierService>();
+    final name = (log['name'] as String? ?? '').toLowerCase();
+    final specimen = classifier.getSpecimenByLabel(name);
+    return parseEstimateAmount(specimen.specimenEstimate);
   }
 
   int _getMineralColorHex(String name) {

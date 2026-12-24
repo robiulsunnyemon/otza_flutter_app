@@ -24,7 +24,6 @@ class NeuralModelSyncService extends GetxService {
     activeModelVersion.value = _storage.activeNeuralVersion;
   }
 
-  /// Get the persistent neural models directory on the device
   Future<Directory> getNeuralModelsDirectory() async {
     final docsDir = await getApplicationDocumentsDirectory();
     final modelsDir = Directory('${docsDir.path}/neural_models');
@@ -34,14 +33,40 @@ class NeuralModelSyncService extends GetxService {
     return modelsDir;
   }
 
-  /// Check FastAPI backend for new neural model version and download Over-The-Air
+  bool _isAllowedDownloadUrl(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) return false;
+    final allowedHost = Uri.parse(ApiEndpoints.baseUrl).host;
+    return uri.host == allowedHost;
+  }
+
+  Future<bool> _downloadTextFile(String url, String path) async {
+    if (!_isAllowedDownloadUrl(url)) return false;
+    final response = await _apiClient.get(url);
+    if (response.isOk && response.bodyString != null) {
+      await File(path).writeAsString(response.bodyString!);
+      return true;
+    }
+    return false;
+  }
+
+  Future<bool> _downloadBinaryFile(String url, String path) async {
+    if (!_isAllowedDownloadUrl(url)) return false;
+    final response = await _apiClient.get(url);
+    final stream = response.bodyBytes;
+    if (!response.isOk || stream == null) return false;
+    final bytes = await stream.fold<List<int>>(<int>[], (prev, chunk) => prev..addAll(chunk));
+    if (bytes.isEmpty) return false;
+    await File(path).writeAsBytes(bytes, flush: true);
+    return true;
+  }
+
   Future<bool> checkAndSyncModel({bool isUserInitiated = false}) async {
     if (isCheckingForUpdate.value || isDownloading.value) return false;
 
     try {
       isCheckingForUpdate.value = true;
 
-      // 1. Fetch latest model metadata from FastAPI
       var response = await _apiClient.get(ApiEndpoints.neuralModelLatest);
       if (!response.isOk) {
         _apiClient.baseUrl = ApiEndpoints.fallbackLocalUrl;
@@ -61,80 +86,82 @@ class NeuralModelSyncService extends GetxService {
       }
 
       final Map<String, dynamic> data = Map<String, dynamic>.from(response.body['data']);
-      final cloudVersion = data['version']?.toString() ?? 'v4.5.0';
-      final notes = data['release_notes']?.toString() ?? '';
-      latestReleaseNotes.value = notes;
+      if (data['isModelActive'] != null) {
+        await _storage.setIsModelActive(data['isModelActive'] == true);
+      }
+      final cloudVersion = data['version']?.toString() ?? activeModelVersion.value;
+      latestReleaseNotes.value = data['release_notes']?.toString() ?? '';
 
-      final localVersion = _storage.activeNeuralVersion;
-
-      // 2. Check if a newer version is available
-      if (cloudVersion != localVersion) {
-        isDownloading.value = true;
-        downloadProgress.value = 0.2;
-
-        final modelsDir = await getNeuralModelsDirectory();
-
-        // 3. Download & persist Labels, Database, or Model files
-        final labelsUrl = data['labels_url']?.toString();
-        final dbUrl = data['minerals_db_url']?.toString();
-
-        if (labelsUrl != null && labelsUrl.startsWith('http')) {
-          try {
-            final labelsRes = await _apiClient.get(labelsUrl);
-            if (labelsRes.isOk && labelsRes.bodyString != null) {
-              final labelsFile = File('${modelsDir.path}/labels.txt');
-              await labelsFile.writeAsString(labelsRes.bodyString!);
-            }
-          } catch (e) {
-            if (kDebugMode) print('Labels download error: $e');
-          }
-        }
-        downloadProgress.value = 0.6;
-
-        if (dbUrl != null && dbUrl.startsWith('http')) {
-          try {
-            final dbRes = await _apiClient.get(dbUrl);
-            if (dbRes.isOk && dbRes.bodyString != null) {
-              final dbFile = File('${modelsDir.path}/minerals_db.json');
-              await dbFile.writeAsString(dbRes.bodyString!);
-            }
-          } catch (e) {
-            if (kDebugMode) print('Minerals DB download error: $e');
-          }
-        }
-        downloadProgress.value = 1.0;
-
-        // 4. Update stored version and active state
-        await _storage.setActiveNeuralVersion(cloudVersion);
-        activeModelVersion.value = cloudVersion;
-
-        // 5. Hot reload TFLite classifier service dynamically
-        if (Get.isRegistered<TfliteClassifierService>()) {
-          final classifier = Get.find<TfliteClassifierService>();
-          await classifier.reloadModel();
-        }
-
-        if (isUserInitiated) {
-          Get.snackbar(
-            AppStrings.snackNeuralModelUpgradedTitle,
-            AppStrings.snackNeuralModelUpgradedMsg(cloudVersion),
-            snackPosition: SnackPosition.BOTTOM,
-            duration: const Duration(seconds: 4),
-          );
-        }
-
-        return true;
-      } else {
+      if (cloudVersion == _storage.activeNeuralVersion) {
         if (isUserInitiated) {
           Get.snackbar(
             AppStrings.snackNeuralModelUpToDateTitle,
-            AppStrings.snackNeuralModelUpToDateMsg(localVersion),
+            AppStrings.snackNeuralModelUpToDateMsg(localVersionLabel()),
             snackPosition: SnackPosition.BOTTOM,
             duration: const Duration(seconds: 3),
           );
         }
         return false;
       }
+
+      isDownloading.value = true;
+      downloadProgress.value = 0.15;
+      final modelsDir = await getNeuralModelsDirectory();
+
+      final labelsUrl = data['labels_url']?.toString();
+      final dbUrl = data['minerals_db_url']?.toString();
+      final modelUrl = data['model_url']?.toString() ?? data['tflite_url']?.toString();
+
+      var labelsOk = labelsUrl == null;
+      var dbOk = dbUrl == null;
+      var modelOk = modelUrl == null;
+
+      if (labelsUrl != null) {
+        labelsOk = await _downloadTextFile(labelsUrl, '${modelsDir.path}/labels.txt');
+      }
+      downloadProgress.value = 0.4;
+
+      if (dbUrl != null) {
+        dbOk = await _downloadTextFile(dbUrl, '${modelsDir.path}/minerals_db.json');
+      }
+      downloadProgress.value = 0.7;
+
+      if (modelUrl != null) {
+        modelOk = await _downloadBinaryFile(
+          modelUrl,
+          '${modelsDir.path}/dinov2_minerals.tflite',
+        );
+      }
+      downloadProgress.value = 1.0;
+
+      if (!labelsOk && !dbOk && !modelOk) {
+        if (isUserInitiated) {
+          Get.snackbar(
+            AppStrings.snackNeuralEngineTitle,
+            'Model update files could not be downloaded from the approved host.',
+            snackPosition: SnackPosition.BOTTOM,
+          );
+        }
+        return false;
+      }
+
+      await _storage.setActiveNeuralVersion(cloudVersion);
+      await _storage.setLastModelSyncDate(DateTime.now().toIso8601String());
+      activeModelVersion.value = cloudVersion;
+
+      if (Get.isRegistered<TfliteClassifierService>()) {
+        await Get.find<TfliteClassifierService>().reloadModel();
+      }
+
+      if (isUserInitiated) {
+        Get.snackbar(
+          AppStrings.snackNeuralModelUpgradedTitle,
+          AppStrings.snackNeuralModelUpgradedMsg(cloudVersion),
+          snackPosition: SnackPosition.BOTTOM,
+          duration: const Duration(seconds: 4),
+        );
+      }
+      return true;
     } catch (e) {
       if (kDebugMode) print('Neural Model OTA sync failed: $e');
       return false;
@@ -143,4 +170,6 @@ class NeuralModelSyncService extends GetxService {
       isDownloading.value = false;
     }
   }
+
+  String localVersionLabel() => _storage.activeNeuralVersion;
 }

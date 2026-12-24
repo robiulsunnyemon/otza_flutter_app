@@ -142,8 +142,8 @@ class OfflineModeSheet {
                 children: [
                   _buildHudRow(
                     icon: Icons.shield_outlined,
-                    label: 'AES-256 Offline Vault',
-                    value: 'ENCRYPTED & READY',
+                    label: 'Local Encrypted Vault',
+                    value: 'READY',
                     color: AppColors.emerald,
                   ),
                   const SizedBox(height: 8),
@@ -175,7 +175,13 @@ class OfflineModeSheet {
                   onPressed: () {
                     Get.back();
                     HapticFeedback.mediumImpact();
-                    Get.offAllNamed(Routes.HOME);
+                    Get.offAllNamed(
+                      Routes.PIN_ACCESS,
+                      arguments: {
+                        'unlock': true,
+                        'email': storage.lastEmail ?? storage.currentUser?.email,
+                      },
+                    );
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.ore,

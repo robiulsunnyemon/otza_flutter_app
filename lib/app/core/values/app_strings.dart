@@ -30,12 +30,12 @@ abstract class AppStrings {
   static const String slide2Tag = 'OFFLINE RESILIENCE';
   static const String slide2Title = 'Zero-Network Field Logging';
   static const String slide2Desc =
-      'Every scan, coordinate, and field note is encrypted locally and queued for smart sync when connectivity is restored. Work anywhere — Atacama, Pilbara, Copperbelt.';
+      'Every scan, coordinate, and field note is stored in the local encrypted vault and queued for smart sync when connectivity is restored. Work anywhere — Atacama, Pilbara, Copperbelt.';
 
   static const String slide3Tag = 'GIS VAULT';
   static const String slide3Title = 'Private Encrypted Claim Mapping';
   static const String slide3Desc =
-      'Plot every discovery on an AES-256 encrypted topographic GIS map. Define exploration polygon boundaries, generate KML exports, and protect your mineral intelligence.';
+      'Plot every discovery on the field GIS map from saved GPS coordinates, then generate KML, GeoJSON, CSV, and PDF exports from the local vault.';
 
   // Email Access Screen
   static const String emailAccessTitle = 'OPERATOR ACCESS';
@@ -45,7 +45,7 @@ abstract class AppStrings {
   static const String emailSubmitBtn = '4-Digit Security PIN';
   static const String emailDirectPinBtn = 'Already have a PIN? Enter PIN directly →';
   static const String invalidEmailError = 'Please enter a valid email address';
-  static const String emailSecurityNote = 'AES-256 ENCRYPTED SESSION · OFFLINE VAULT READY';
+  static const String emailSecurityNote = 'SECURE SESSION · OFFLINE VAULT READY';
   static const String faceIdBiometricProtected = 'FACE ID & BIOMETRIC PROTECTED';
   static const String orUseBiometrics = 'OR USE BIOMETRICS';
   static const String oneTapFaceIdLogin = 'ONE-TAP FACE ID LOGIN';
@@ -116,7 +116,7 @@ abstract class AppStrings {
   static const String snackSyncNoticeTitle = 'Sync Notice';
 
   static const String snackOfflineModeActiveTitle = 'Offline Mode Active';
-  static const String snackOfflineModeActiveMsg = 'Could not reach server. All logs remain encrypted locally in SQLite vault.';
+  static const String snackOfflineModeActiveMsg = 'Could not reach server. All logs remain in the local encrypted vault.';
 
   // Profile & User Settings Snackbars
   static const String snackAvatarUpdatedTitle = 'Avatar Updated';
@@ -141,10 +141,10 @@ abstract class AppStrings {
   static const String snackCachedLocallyMsg = 'Updated on device. Staged for cloud sync when connection returns.';
 
   static const String snackCalibrationZeroedTitle = 'Calibration Zeroed';
-  static const String snackCalibrationZeroedMsg = 'IMU & Gyroscope calibrated to true geological horizon.';
+  static const String snackCalibrationZeroedMsg = 'Compass heading and GPS accuracy refreshed from device sensors.';
 
-  static const String snackOfflineMapStoredTitle = 'Offline Map Stored';
-  static String snackOfflineMapStoredMsg(String name, String size) => '$name ($size) downloaded and ready for offline exploration.';
+  static const String snackOfflineMapStoredTitle = 'Offline GIS Ready';
+  static String snackOfflineMapStoredMsg(String name, String size) => '$name uses locally stored discovery pins. Tile-pack downloads are not available in this build.';
 
   static const String snackMapRemovedTitle = 'Map Removed';
   static String snackMapRemovedMsg(String name) => '$name cache purged.';

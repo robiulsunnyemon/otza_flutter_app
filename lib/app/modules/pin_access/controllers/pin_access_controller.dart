@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../../core/widgets/offline_mode_sheet.dart';
 import '../../../core/widgets/otzar_dialog.dart';
 import '../../../data/repositories/auth_repository.dart';
+import '../../../data/services/face_auth_service.dart';
 import '../../../data/services/storage_service.dart';
 import '../../../routes/app_pages.dart';
 
@@ -17,6 +18,7 @@ class PinAccessController extends GetxController {
   final isLoading = false.obs;
   final operatorEmail = RxnString();
   final isVerified = false.obs;
+  final isUnlockMode = false.obs;
 
   @override
   void onInit() {
@@ -28,9 +30,11 @@ class PinAccessController extends GetxController {
       if (Get.arguments['is_verified'] != null) {
         isVerified.value = Get.arguments['is_verified'] as bool;
       }
+      isUnlockMode.value = Get.arguments['unlock'] == true;
     } else {
-      operatorEmail.value = _storage.lastEmail ?? 'operator@otzar.geocore';
+      operatorEmail.value = _storage.lastEmail ?? _storage.currentUser?.email;
       isVerified.value = _storage.currentUser?.isVerified ?? false;
+      isUnlockMode.value = _storage.currentUser != null;
     }
   }
 
@@ -61,11 +65,24 @@ class PinAccessController extends GetxController {
 
   Future<void> _validatePin() async {
     final enteredPin = pin.value;
-    final email = operatorEmail.value ?? 'operator@otzar.geocore';
+    final email = operatorEmail.value ?? _storage.lastEmail ?? _storage.currentUser?.email;
 
     isLoading.value = true;
 
-    // Strict backend API validation only - No dummy bypass
+    if (isUnlockMode.value && _storage.verifyLocalPin(enteredPin)) {
+      await _storage.markSessionUnlocked();
+      isLoading.value = false;
+      HapticFeedback.mediumImpact();
+      Get.offAllNamed(Routes.HOME);
+      return;
+    }
+
+    if (email == null || email.isEmpty) {
+      isLoading.value = false;
+      _showPinError('No operator email is available for PIN verification.');
+      return;
+    }
+
     final result = await _authRepository.verifyPin(
       email: email,
       pin: enteredPin,
@@ -74,36 +91,46 @@ class PinAccessController extends GetxController {
     isLoading.value = false;
 
     if (result.isSuccess && result.data != null) {
+      await _storage.savePinVerifier(enteredPin);
+      await _storage.markSessionUnlocked();
       HapticFeedback.mediumImpact();
       Get.offAllNamed(Routes.HOME);
     } else {
-      HapticFeedback.heavyImpact();
-      isShaking.value = true;
-      isError.value = true;
-
-      Timer(const Duration(milliseconds: 600), () {
-        isShaking.value = false;
-        pin.value = '';
-        isError.value = false;
-      });
-
       if (result.message == 'NO_INTERNET_CONNECTION' ||
           (result.message != null && result.message!.toLowerCase().contains('connection error'))) {
-        OfflineModeSheet.show(onRetry: _validatePin);
+        if (isUnlockMode.value && _storage.hasLocalPin) {
+          _showPinError('Offline unlock requires the PIN used at last successful login.');
+        } else {
+          OfflineModeSheet.show(onRetry: _validatePin);
+        }
       } else {
-        // Show Dialog Box notifying user of incorrect PIN
-        OtzarDialog.show(
-          title: 'Invalid Security PIN',
-          message: result.message ??
+        _showPinError(
+          result.message ??
               'The 4-digit PIN entered is invalid or expired. Please check your email and try again, or request a reset.',
-          confirmText: 'Try Again',
-          type: OtzarDialogType.error,
         );
       }
     }
   }
 
-  /// For unverified operators (is_verified == false)
+  void _showPinError(String message) {
+    HapticFeedback.heavyImpact();
+    isShaking.value = true;
+    isError.value = true;
+
+    Timer(const Duration(milliseconds: 600), () {
+      isShaking.value = false;
+      pin.value = '';
+      isError.value = false;
+    });
+
+    OtzarDialog.show(
+      title: 'Invalid Security PIN',
+      message: message,
+      confirmText: 'Try Again',
+      type: OtzarDialogType.error,
+    );
+  }
+
   Future<void> resendPin() async {
     final email = operatorEmail.value;
     if (email == null || email.isEmpty) return;
@@ -132,7 +159,6 @@ class PinAccessController extends GetxController {
     }
   }
 
-  /// For verified operators (is_verified == true)
   Future<void> resetPin() async {
     final email = operatorEmail.value;
     if (email == null || email.isEmpty) return;
@@ -161,18 +187,39 @@ class PinAccessController extends GetxController {
     }
   }
 
-  void onBiometricAuth() {
-    if (_storage.isAuthenticated) {
-      HapticFeedback.mediumImpact();
-      Get.offAllNamed(Routes.HOME);
-    } else {
+  Future<void> onBiometricAuth() async {
+    final faceService = Get.isRegistered<FaceAuthService>()
+        ? Get.find<FaceAuthService>()
+        : Get.put(FaceAuthService());
+
+    final matched = await faceService.authenticateFace(
+      localizedReason: 'Scan face to unlock the Otzar field session',
+    );
+    if (!matched) {
       HapticFeedback.heavyImpact();
-      OtzarDialog.show(
-        title: 'Biometric Access',
-        message: 'Please authenticate with your 4-digit security PIN first to establish a secure vault session.',
-        confirmText: 'OK',
-        type: OtzarDialogType.info,
-      );
+      return;
     }
+
+    if (_storage.savedBiometricToken != null) {
+      final result = await _authRepository.verifyBiometricToken(_storage.savedBiometricToken!);
+      if (result.isSuccess) {
+        await _storage.markSessionUnlocked();
+        Get.offAllNamed(Routes.HOME);
+        return;
+      }
+    }
+
+    if (_storage.currentUser != null && _storage.isFaceIdEnabled) {
+      await _storage.markSessionUnlocked();
+      Get.offAllNamed(Routes.HOME);
+      return;
+    }
+
+    OtzarDialog.show(
+      title: 'Biometric Access',
+      message: 'Please authenticate with your 4-digit security PIN first to establish a field session.',
+      confirmText: 'OK',
+      type: OtzarDialogType.info,
+    );
   }
 }

@@ -58,7 +58,7 @@ class ResultView extends GetView<ResultController> {
                         SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'DINOv2 INFERENCE EXECUTION FAILED',
+                            'SPECIMEN ANALYSIS FAILED',
                             style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 0.6),
                           ),
                         ),
@@ -109,12 +109,12 @@ class ResultView extends GetView<ResultController> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'LOW CONFIDENCE / UNRECOGNIZED ROCK (<70%)',
+                            'LOW CONFIDENCE (<70%)',
                             style: TextStyle(color: Colors.amberAccent, fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 0.6),
                           ),
                           SizedBox(height: 4),
                           Text(
-                            'The scanned surface does not strongly match known mineral crystalline textures (e.g. keyboard, household item, or poor lighting). Showing closest match.',
+                            'Confidence is below 70%. The closest model match is shown below. Confirm with a field test before logging.',
                             style: TextStyle(color: Colors.white70, fontSize: 11),
                           ),
                         ],
@@ -495,7 +495,7 @@ class ResultView extends GetView<ResultController> {
                           elevation: 0,
                         ),
                         child: Text(
-                          isDisabled ? 'Cannot Log (Unrecognized)' : 'Confirm & Log',
+                          isDisabled ? 'Cannot Log (Low Confidence)' : 'Confirm & Log',
                           style: AppTypography.buttonText.copyWith(
                             color: isDisabled ? AppColors.subtle : AppColors.litho,
                             fontSize: 13,

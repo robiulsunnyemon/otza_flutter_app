@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
 import 'package:tflite_flutter/tflite_flutter.dart' as tfl;
+import '../../core/utils/specimen_crop.dart';
 import '../models/mineral_model.dart';
 
 enum ClassificationStatus {
@@ -44,6 +45,8 @@ class MineralClassificationResult {
   final ClassificationStatus status;
   final String? errorMessage;
   final String? executionMode;
+  final String? descriptionOverride;
+  final String? identificationTipsOverride;
 
   bool get isSuccessful => status == ClassificationStatus.success;
   bool get isLowConfidence => status == ClassificationStatus.lowConfidence;
@@ -61,8 +64,14 @@ class MineralClassificationResult {
   String get rarityTier => specimen.rarityTier;
   String get economicValue => specimen.economicValue;
   String get toxicity => specimen.toxicity;
-  String get description => specimen.description;
-  String get identificationTips => specimen.identificationTips;
+  String get description =>
+      (descriptionOverride != null && descriptionOverride!.trim().isNotEmpty)
+          ? descriptionOverride!
+          : specimen.description;
+  String get identificationTips =>
+      (identificationTipsOverride != null && identificationTipsOverride!.trim().isNotEmpty)
+          ? identificationTipsOverride!
+          : specimen.identificationTips;
 
   const MineralClassificationResult({
     required this.specimen,
@@ -71,6 +80,8 @@ class MineralClassificationResult {
     this.status = ClassificationStatus.success,
     this.errorMessage,
     this.executionMode = 'Mobile SOTA Neural Engine (Float32)',
+    this.descriptionOverride,
+    this.identificationTipsOverride,
   });
 
   factory MineralClassificationResult.error({
@@ -323,8 +334,9 @@ class TfliteClassifierService extends GetxService {
     final int h = isNCHW ? inputShape[2] : inputShape[1];
     final int w = isNCHW ? inputShape[3] : inputShape[2];
 
-    // 1. High quality resize to model dimensions (e.g. 224x224)
-    final resized = img.copyResize(image, width: w, height: h);
+    // 1. Drop large dark studio backgrounds, then resize to model dimensions.
+    final framed = cropSpecimenFromDarkBackground(image);
+    final resized = img.copyResize(framed, width: w, height: h);
 
     final inputBuffer = Float32List(1 * 3 * h * w);
 

@@ -58,7 +58,7 @@ class FaceAuthService extends GetxService {
       final bool didAuthenticate = await _auth.authenticate(
         localizedReason: localizedReason,
         options: const AuthenticationOptions(
-          biometricOnly: false,
+          biometricOnly: true,
           stickyAuth: true,
           useErrorDialogs: true,
           sensitiveTransaction: true,

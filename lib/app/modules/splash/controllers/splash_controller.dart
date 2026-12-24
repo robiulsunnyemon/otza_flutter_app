@@ -36,9 +36,14 @@ class SplashController extends GetxController {
     });
 
     _navTimer = Timer(const Duration(milliseconds: 3200), () {
-      // Auto-Login: Check if valid access token & user profile exist in storage
-      if (_storage.isAuthenticated) {
-        Get.offAllNamed(Routes.HOME);
+      if (_storage.isAuthenticated || _storage.currentUser != null) {
+        Get.offAllNamed(
+          Routes.PIN_ACCESS,
+          arguments: {
+            'unlock': true,
+            'email': _storage.lastEmail ?? _storage.currentUser?.email,
+          },
+        );
       } else {
         Get.offNamed(Routes.ONBOARDING);
       }

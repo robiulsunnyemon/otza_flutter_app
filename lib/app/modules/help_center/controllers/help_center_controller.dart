@@ -1,6 +1,9 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../../../data/constants/api_endpoints.dart';
+import '../../../data/services/api_client.dart';
 import '../../../data/services/storage_service.dart';
 
 class HelpMessage {
@@ -36,7 +39,7 @@ class HelpCenterController extends GetxController {
   final guideItems = [
     {
       'q': 'How does OTZAR APP identify minerals offline?',
-      'a': 'OTZAR APP runs an embedded quantized MobileNetV3 CNN model directly on-device, extracting optical luster, cleavage planes, and geochemical color histograms without requiring cellular internet connectivity.',
+      'a': 'The on-device TFLite model is used only offline, and only while isModelActive is true. Online scans never use the model. If isModelActive is false, online scans use Cloud Vision only.',
     },
     {
       'q': 'How to perform field hardness scratch tests?',
@@ -52,7 +55,7 @@ class HelpCenterController extends GetxController {
     },
   ];
 
-  String get operatorName => _storage.currentUser?.fullName ?? 'Dr. Robiulsunyemon';
+  String get operatorName => _storage.currentUser?.fullName ?? 'Operator';
 
   @override
   void onInit() {
@@ -77,7 +80,7 @@ class HelpCenterController extends GetxController {
     activeTab.value = tabId;
   }
 
-  void sendMessage([String? textToSend]) {
+  Future<void> sendMessage([String? textToSend]) async {
     final text = textToSend ?? inputController.text.trim();
     if (text.isEmpty) return;
 
@@ -93,16 +96,36 @@ class HelpCenterController extends GetxController {
     inputController.clear();
     _scrollToBottom();
 
-    // Generate intelligent AI response
-    Future.delayed(const Duration(milliseconds: 600), () {
-      final reply = _generateAiResponse(text);
-      messages.add(HelpMessage(
-        role: 'ai',
-        text: reply,
-        time: _getCurrentTime(),
-      ));
-      _scrollToBottom();
-    });
+    final reply = await _resolveAssistantReply(text);
+    messages.add(HelpMessage(
+      role: 'ai',
+      text: reply,
+      time: _getCurrentTime(),
+    ));
+    _scrollToBottom();
+  }
+
+  Future<String> _resolveAssistantReply(String query) async {
+    final token = _storage.accessToken;
+    final connectivity = await Connectivity().checkConnectivity();
+    final online = connectivity.any((result) => result != ConnectivityResult.none);
+    if (online && token != null && token.isNotEmpty && Get.isRegistered<ApiClient>()) {
+      try {
+        final api = Get.find<ApiClient>();
+        final previousTimeout = api.timeout;
+        api.timeout = const Duration(seconds: 30);
+        final response = await api.post(ApiEndpoints.fieldAssist, {'question': query});
+        api.timeout = previousTimeout;
+        if (response.isOk && response.body is Map) {
+          final data = (response.body as Map)['data'];
+          if (data is Map && data['answer'] != null) {
+            final answer = data['answer'].toString().trim();
+            if (answer.isNotEmpty) return answer;
+          }
+        }
+      } catch (_) {}
+    }
+    return _generateAiResponse(query);
   }
 
   String _generateAiResponse(String query) {
@@ -110,7 +133,7 @@ class HelpCenterController extends GetxController {
     if (lower.contains('mohs') || lower.contains('hardness')) {
       return 'Mohs Scale Guide: Malachite is 3.5–4.0 (scratched by copper penny), Pyrite is 6.0–6.5 (scratches glass), and Quartz is 7.0. Always test on an unweathered fresh rock fracture.';
     } else if (lower.contains('offline') || lower.contains('sync')) {
-      return 'OTZAR APP stores all scans locally with AES-256 encryption. Once satellite or cellular connectivity is detected, your queued specimen discoveries will automatically push to the FastAPI cloud database.';
+      return 'OTZAR APP stores scans in the local encrypted vault. When connectivity is available, queued discoveries sync to the cloud database from the Sync Engine tab.';
     } else if (lower.contains('chalcopyrite') || lower.contains('pyrite')) {
       return 'Distinguishing Pyrite vs Chalcopyrite: Chalcopyrite has a greenish-black streak and Mohs 3.5–4.0 (softer), while Pyrite has a brownish-black streak and Mohs 6.0–6.5 (much harder).';
     } else if (lower.contains('malachite') || lower.contains('acid')) {
@@ -121,10 +144,14 @@ class HelpCenterController extends GetxController {
 
   void connectLiveAgent() async {
     HapticFeedback.mediumImpact();
-    connectingLive.value = true;
-    await Future.delayed(const Duration(milliseconds: 1500));
     connectingLive.value = false;
-    isLiveConnected.value = true;
+    isLiveConnected.value = false;
+    Get.snackbar(
+      'Live Support Unavailable',
+      'A live geologist desk is not connected in this build. Use the field guide or on-device assistant instead.',
+      snackPosition: SnackPosition.BOTTOM,
+      duration: const Duration(seconds: 4),
+    );
   }
 
   void disconnectLiveAgent() {

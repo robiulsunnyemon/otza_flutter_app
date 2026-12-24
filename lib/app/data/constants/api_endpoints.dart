@@ -31,6 +31,9 @@ abstract class ApiEndpoints {
 
   // AI & Neural Model OTA Endpoints
   static const String neuralModelLatest = '$apiV1/ai/neural-model-latest';
+  static const String analyzeSpecimen = '$apiV1/ai/analyze-specimen';
+  static const String fieldAssist = '$apiV1/ai/assist';
+  static const String modelStatus = '$apiV1/ai/model-status';
 
   // System Health
   static const String health = '/health';

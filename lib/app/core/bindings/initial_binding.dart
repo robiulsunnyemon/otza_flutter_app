@@ -5,6 +5,7 @@ import '../../data/repositories/user_repository.dart';
 
 import '../../data/services/tflite_classifier_service.dart';
 import '../../data/services/neural_model_sync_service.dart';
+import '../../data/services/specimen_analysis_service.dart';
 import '../../data/services/face_auth_service.dart';
 
 class InitialBinding extends Bindings {
@@ -14,6 +15,7 @@ class InitialBinding extends Bindings {
     Get.lazyPut<AuthRepository>(() => AuthRepository(), fenix: true);
     Get.lazyPut<UserRepository>(() => UserRepository(), fenix: true);
     Get.lazyPut<TfliteClassifierService>(() => TfliteClassifierService(), fenix: true);
+    Get.lazyPut<SpecimenAnalysisService>(() => SpecimenAnalysisService(), fenix: true);
     Get.lazyPut<NeuralModelSyncService>(() => NeuralModelSyncService(), fenix: true);
     Get.lazyPut<FaceAuthService>(() => FaceAuthService(), fenix: true);
   }

@@ -1,10 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import '../../../data/services/specimen_analysis_service.dart';
 import '../../../data/services/tflite_classifier_service.dart';
 import '../../../routes/app_pages.dart';
 
 class ResultController extends GetxController {
   final TfliteClassifierService _classifier = Get.find<TfliteClassifierService>();
+  final SpecimenAnalysisService _analysis = Get.find<SpecimenAnalysisService>();
 
   final mineralName = ''.obs;
   final chemicalFormula = ''.obs;
@@ -33,44 +35,27 @@ class ResultController extends GetxController {
 
   Future<void> _loadResult() async {
     MineralClassificationResult? active = _classifier.activeResult.value;
-    active ??= await _classifier.classifySpecimen();
+    active ??= await _analysis.analyzeCurrentSpecimen();
 
     hasError.value = active.hasError;
     errorMessage.value = active.errorMessage ?? '';
     isLowConfidence.value = active.isLowConfidence;
     executionMode.value = active.executionMode ?? 'Mobile SOTA Neural Engine';
 
-    if (active.isLowConfidence) {
-      mineralName.value = 'Unrecognized Rock';
-      chemicalFormula.value = 'Non-Mineral Surface Detected';
-      mineralGroup.value = 'UNIDENTIFIED SPECIMEN';
-      confidencePercentage.value = active.confidencePercentage;
-      rawOreEstimate.value = 'N/A';
-      specimenEstimate.value = 'N/A';
-      rarityTier.value = 'N/A';
-      economicValue.value = 'No Mineral Value';
-      description.value = 'The scanned surface confidence is below 70%. Please point camera directly at a real mineral or rock specimen with good lighting.';
-      properties.assignAll({
-        'Status': 'Low Confidence (<70%)',
-        'Crystalline Form': 'Unrecognized Rock',
-        'Recommendation': 'Scan real rock specimen',
-      });
-      alternativeCandidates.clear();
-      africanRegions.clear();
-    } else {
-      mineralName.value = active.mineralName;
-      chemicalFormula.value = active.chemicalFormula;
-      mineralGroup.value = active.mineralGroup;
-      confidencePercentage.value = active.confidencePercentage;
-      rawOreEstimate.value = active.rawOreEstimate;
-      specimenEstimate.value = active.specimenEstimate;
-      properties.assignAll(active.properties);
-      alternativeCandidates.assignAll(active.alternativeCandidates);
-      africanRegions.assignAll(active.africanRegions);
-      rarityTier.value = active.rarityTier;
-      economicValue.value = active.economicValue;
-      description.value = active.description;
-    }
+    mineralName.value = active.mineralName;
+    chemicalFormula.value = active.chemicalFormula;
+    mineralGroup.value = active.mineralGroup;
+    confidencePercentage.value = active.confidencePercentage;
+    rawOreEstimate.value = active.rawOreEstimate;
+    specimenEstimate.value = active.specimenEstimate;
+    properties.assignAll(active.properties);
+    alternativeCandidates.assignAll(active.alternativeCandidates);
+    africanRegions.assignAll(active.africanRegions);
+    rarityTier.value = active.rarityTier;
+    economicValue.value = active.economicValue;
+    description.value = active.isLowConfidence
+        ? 'Closest match is ${active.mineralName} at ${active.confidencePercentage.toStringAsFixed(0)}% confidence. Confirm with streak, hardness, and lighting before logging. ${active.description}'
+        : active.description;
   }
 
   void updateConfidenceFromFieldTest(double newConfidence) {

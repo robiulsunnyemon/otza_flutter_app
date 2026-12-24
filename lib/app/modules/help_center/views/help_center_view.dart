@@ -447,7 +447,7 @@ class HelpCenterView extends GetView<HelpCenterController> {
                 ),
               ),
               Text(
-                'Session ID: #OTZ-84920 · AES-256 Encrypted',
+                'Local field guide session',
                 style: AppTypography.monoTag.copyWith(
                   color: AppColors.muted,
                   fontSize: 8.5,
@@ -463,7 +463,7 @@ class HelpCenterView extends GetView<HelpCenterController> {
                   border: Border.all(color: AppColors.surfaceBorder),
                 ),
                 child: Text(
-                  '"Hello Dr. Robiulsunyemon! I\'m reviewing your latest Malachite fracture telemetry now. Let me know if you need confirmation on ore grading or strike/dip measurements."',
+                  '"Live geologist chat is not available in this build. Use the field guide for hardness, streak, and sync questions."',
                   style: AppTypography.bodySmall.copyWith(
                     color: AppColors.quartz,
                     fontSize: 11.5,

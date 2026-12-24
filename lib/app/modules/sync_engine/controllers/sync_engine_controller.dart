@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -100,8 +101,7 @@ class SyncEngineController extends GetxController {
     // Run initial sync attempt immediately
     triggerLiveAutoSync();
 
-    // Continuously attempt sync every 5 seconds
-    _autoSyncHeartbeatTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+    _autoSyncHeartbeatTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       _performHeartbeatSync();
     });
   }
@@ -300,8 +300,20 @@ class SyncEngineController extends GetxController {
   }
 
   /// Perform batch upload to FastAPI backend (/api/v1/sync/batch)
+  Future<bool> _cellularSyncBlocked() async {
+    if (_storage.isCellularSyncEnabled) return false;
+    final results = await Connectivity().checkConnectivity();
+    return results.contains(ConnectivityResult.mobile) &&
+        !results.contains(ConnectivityResult.wifi) &&
+        !results.contains(ConnectivityResult.ethernet);
+  }
+
   Future<void> forceBackgroundSync({bool forceAll = false}) async {
     if (isSyncing.value) return;
+    if (await _cellularSyncBlocked()) {
+      isOfflineMode.value = true;
+      return;
+    }
 
     HapticFeedback.mediumImpact();
     isSyncing.value = true;
@@ -481,8 +493,8 @@ class SyncEngineController extends GetxController {
     }
 
     final syncPayload = {
-      'device_id': 'RMX3933-ANDROID',
-      'operator_email': _storage.currentUser?.email ?? 'operator@otzar.io',
+      'device_id': _storage.deviceId,
+      'operator_email': _storage.currentUser?.email ?? _storage.lastEmail ?? '',
       'items': uploadTargets.map((p) {
         final raw = p.rawData;
         return {

@@ -7,6 +7,8 @@ import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
 import '../../../core/widgets/otzar_dialog.dart';
 import '../../../data/services/storage_service.dart';
 import '../../../data/services/tflite_classifier_service.dart';
@@ -38,8 +40,12 @@ class LoggingController extends GetxController {
   final country = 'Detecting...'.obs;
   final timestampStr = '--:--:-- UTC'.obs;
   final dateStr = 'Today'.obs;
-  final weatherStr = 'Field Clear · 29°C'.obs;
-  final tempStr = '29°C / 84°F'.obs;
+  final weatherStr = 'Unavailable'.obs;
+  final tempStr = 'Unavailable'.obs;
+  double? latDecimal;
+  double? lonDecimal;
+  String? voiceNotePath;
+  final AudioRecorder _recorder = AudioRecorder();
 
   // 4. Voice Field Note Recording State
   final isRecording = false.obs;
@@ -154,6 +160,8 @@ class LoggingController extends GetxController {
         final latDir = pos.latitude >= 0 ? 'N' : 'S';
         final lonDir = pos.longitude >= 0 ? 'E' : 'W';
 
+        latDecimal = pos.latitude;
+        lonDecimal = pos.longitude;
         latitude.value = '${pos.latitude.abs().toStringAsFixed(4)}°$latDir';
         longitude.value = '${pos.longitude.abs().toStringAsFixed(4)}°$lonDir';
 
@@ -231,19 +239,41 @@ class LoggingController extends GetxController {
     }
   }
 
-  /// Toggle real voice recording with live timer
-  void toggleVoiceRecording() {
+  Future<void> toggleVoiceRecording() async {
     HapticFeedback.mediumImpact();
     if (isRecording.value) {
-      // Stop recording
       _recordTimer?.cancel();
       isRecording.value = false;
-      hasRecordedVoice.value = true;
+      final path = await _recorder.stop();
+      if (path != null && path.isNotEmpty) {
+        voiceNotePath = path;
+        hasRecordedVoice.value = true;
+      } else {
+        hasRecordedVoice.value = false;
+        Get.snackbar(
+          'Voice Note',
+          'Recording could not be saved. Check microphone permission.',
+          snackPosition: SnackPosition.BOTTOM,
+        );
+      }
     } else {
-      // Start recording
+      final allowed = await _recorder.hasPermission();
+      if (!allowed) {
+        Get.snackbar(
+          'Microphone Required',
+          'Allow microphone access to record a field voice note.',
+          snackPosition: SnackPosition.BOTTOM,
+        );
+        return;
+      }
+
+      final dir = await getApplicationDocumentsDirectory();
+      final path = '${dir.path}/voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(const RecordConfig(), path: path);
       recordingDuration.value = 0;
       isRecording.value = true;
       hasRecordedVoice.value = false;
+      voiceNotePath = path;
 
       _recordTimer?.cancel();
       _recordTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -298,8 +328,11 @@ class LoggingController extends GetxController {
       'photos': List<String>.from(specimenPhotos),
       'hasVoiceNote': hasRecordedVoice.value,
       'voiceDuration': formattedDuration,
+      'voicePath': voiceNotePath,
       'lat': latitude.value,
       'lon': longitude.value,
+      'lat_decimal': latDecimal,
+      'lon_decimal': lonDecimal,
       'altitude': altitude.value,
       'city': resolvedCity,
       'country': resolvedCountry,
@@ -334,6 +367,7 @@ class LoggingController extends GetxController {
   @override
   void onClose() {
     _recordTimer?.cancel();
+    _recorder.dispose();
     notesTextController.dispose();
     super.onClose();
   }

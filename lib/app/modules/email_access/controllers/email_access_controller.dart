@@ -56,6 +56,7 @@ class EmailAccessController extends GetxController {
       isFaceAuthenticating.value = false;
 
       if (result.isSuccess && result.data != null) {
+        await _storage.markSessionUnlocked();
         final userName = result.data!.user.fullName;
         Get.snackbar(
           AppStrings.snackFaceIdAuthSuccessTitle,
@@ -65,8 +66,8 @@ class EmailAccessController extends GetxController {
         );
         Get.offAllNamed(Routes.MAIN_NAV);
       } else {
-        // If offline but face matched and local session exists, allow offline access
-        if (_storage.currentUser != null) {
+        if (_storage.currentUser != null && _storage.isFaceIdEnabled) {
+          await _storage.markSessionUnlocked();
           final userName = _storage.currentUser!.fullName;
           Get.snackbar(
             AppStrings.snackOfflineFaceUnlockTitle,
@@ -87,7 +88,7 @@ class EmailAccessController extends GetxController {
       isFaceAuthenticating.value = false;
       OtzarDialog.show(
         title: 'Authentication Error',
-        message: 'Could not complete biometric authentication: $e',
+        message: 'Could not complete biometric authentication. Please use your PIN.',
         type: OtzarDialogType.error,
       );
     }

@@ -32,6 +32,7 @@ import '../modules/export_hub/bindings/export_hub_binding.dart';
 import '../modules/export_hub/views/export_hub_view.dart';
 import '../modules/help_center/bindings/help_center_binding.dart';
 import '../modules/help_center/views/help_center_view.dart';
+import 'auth_middleware.dart';
 
 part 'app_routes.dart';
 
@@ -45,11 +46,13 @@ class AppPages {
       name: _Paths.HOME,
       page: () => const MainNavView(),
       binding: MainNavBinding(),
+      middlewares: [AuthMiddleware()],
     ),
     GetPage(
       name: _Paths.MAIN_NAV,
       page: () => const MainNavView(),
       binding: MainNavBinding(),
+      middlewares: [AuthMiddleware()],
     ),
     GetPage(
       name: _Paths.SPLASH,
@@ -75,56 +78,67 @@ class AppPages {
       name: _Paths.VAULT,
       page: () => const VaultView(),
       binding: VaultBinding(),
+      middlewares: [AuthMiddleware()],
     ),
     GetPage(
       name: _Paths.GIS_MAP,
       page: () => const GisMapView(),
       binding: GisMapBinding(),
+      middlewares: [AuthMiddleware()],
     ),
     GetPage(
       name: _Paths.SYNC_ENGINE,
       page: () => const SyncEngineView(),
       binding: SyncEngineBinding(),
+      middlewares: [AuthMiddleware()],
     ),
     GetPage(
       name: _Paths.PROFILE,
       page: () => const ProfileView(),
       binding: ProfileBinding(),
+      middlewares: [AuthMiddleware()],
     ),
     GetPage(
       name: _Paths.SCANNER,
       page: () => const ScannerView(),
       binding: ScannerBinding(),
+      middlewares: [AuthMiddleware()],
     ),
     GetPage(
       name: _Paths.PROCESSING,
       page: () => const ProcessingView(),
       binding: ProcessingBinding(),
+      middlewares: [AuthMiddleware()],
     ),
     GetPage(
       name: _Paths.RESULT,
       page: () => const ResultView(),
       binding: ResultBinding(),
+      middlewares: [AuthMiddleware()],
     ),
     GetPage(
       name: _Paths.FIELD_TEST,
       page: () => const FieldTestView(),
       binding: FieldTestBinding(),
+      middlewares: [AuthMiddleware()],
     ),
     GetPage(
       name: _Paths.LOGGING,
       page: () => const LoggingView(),
       binding: LoggingBinding(),
+      middlewares: [AuthMiddleware()],
     ),
     GetPage(
       name: _Paths.EXPORT_HUB,
       page: () => const ExportHubView(),
       binding: ExportHubBinding(),
+      middlewares: [AuthMiddleware()],
     ),
     GetPage(
       name: _Paths.HELP_CENTER,
       page: () => const HelpCenterView(),
       binding: HelpCenterBinding(),
+      middlewares: [AuthMiddleware()],
     ),
   ];
 }

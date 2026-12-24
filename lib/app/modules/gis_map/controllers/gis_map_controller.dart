@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
+import '../../../core/utils/geo_parse.dart';
 import '../../../data/services/storage_service.dart';
 import '../../sync_engine/controllers/sync_engine_controller.dart';
 
@@ -132,25 +133,22 @@ class GisMapController extends GetxController {
       final photos = log['photos'] as List<dynamic>?;
       final photoPath = (photos != null && photos.isNotEmpty) ? photos.first.toString() : null;
 
-      // Extract real or fallback lat/lon from log
-      double pLat = userLat.value != 0.0 ? (userLat.value + (sin(i + 1) * 0.004)) : -12.9783;
-      double pLon = userLon.value != 0.0 ? (userLon.value + (cos(i + 1) * 0.004)) : 028.6234;
-
-      // Calculate canvas relative position (distributed around center)
-      final xR = 0.35 + (sin(i * 1.7) * 0.22);
-      final yR = 0.38 + (cos(i * 1.5) * 0.20);
-
+      final parsedLat = parseCoordinate(log['lat_decimal'] ?? log['lat']);
+      final parsedLon = parseCoordinate(log['lon_decimal'] ?? log['lon']);
+      if (parsedLat == null || parsedLon == null) {
+        continue;
+      }
       loaded.add(MapPin(
         id: tag,
         name: name,
         formula: formula,
         colorHex: _getMineralColorHex(name),
         conf: conf,
-        latitude: pLat,
-        longitude: pLon,
-        xRatio: xR.clamp(0.15, 0.85),
-        yRatio: yR.clamp(0.20, 0.78),
-        elevation: log['altitude'] as String? ?? '1,247m ASL',
+        latitude: parsedLat,
+        longitude: parsedLon,
+        xRatio: 0.5,
+        yRatio: 0.5,
+        elevation: log['altitude'] as String? ?? 'N/A',
         date: date,
         locationName: loc,
         photoPath: photoPath,
@@ -158,7 +156,7 @@ class GisMapController extends GetxController {
       ));
     }
 
-    allPins.assignAll(loaded);
+    allPins.assignAll(_projectPins(loaded));
 
     if (allPins.isNotEmpty) {
       if (selectedPin.value == null || !allPins.any((p) => p.id == selectedPin.value?.id)) {
@@ -172,7 +170,7 @@ class GisMapController extends GetxController {
   /// Calculate real distance in meters/km from current user location to selected pin
   String calculateDistanceTo(MapPin pin) {
     if (userLat.value == 0.0 || userLon.value == 0.0) {
-      return '184m';
+      return 'GPS unavailable';
     }
 
     final double meters = Geolocator.distanceBetween(
@@ -194,7 +192,7 @@ class GisMapController extends GetxController {
   /// Calculate compass bearing angle from current user location to selected pin
   String calculateBearingTo(MapPin pin) {
     if (userLat.value == 0.0 || userLon.value == 0.0) {
-      return 'N 042°';
+      return '—';
     }
 
     final double dLon = (pin.longitude - userLon.value) * (pi / 180.0);
@@ -225,6 +223,51 @@ class GisMapController extends GetxController {
     }
 
     return '$dir ${deg.toString().padLeft(3, '0')}°';
+  }
+
+  List<MapPin> _projectPins(List<MapPin> pins) {
+    if (pins.isEmpty) return pins;
+
+    var minLat = pins.first.latitude;
+    var maxLat = pins.first.latitude;
+    var minLon = pins.first.longitude;
+    var maxLon = pins.first.longitude;
+    for (final pin in pins) {
+      minLat = min(minLat, pin.latitude);
+      maxLat = max(maxLat, pin.latitude);
+      minLon = min(minLon, pin.longitude);
+      maxLon = max(maxLon, pin.longitude);
+    }
+    if (userLat.value != 0.0 && userLon.value != 0.0) {
+      minLat = min(minLat, userLat.value);
+      maxLat = max(maxLat, userLat.value);
+      minLon = min(minLon, userLon.value);
+      maxLon = max(maxLon, userLon.value);
+    }
+
+    final latSpan = (maxLat - minLat).abs() < 0.0001 ? 0.01 : (maxLat - minLat);
+    final lonSpan = (maxLon - minLon).abs() < 0.0001 ? 0.01 : (maxLon - minLon);
+
+    return pins.map((pin) {
+      final x = 0.18 + ((pin.longitude - minLon) / lonSpan) * 0.64;
+      final y = 0.78 - ((pin.latitude - minLat) / latSpan) * 0.56;
+      return MapPin(
+        id: pin.id,
+        name: pin.name,
+        formula: pin.formula,
+        colorHex: pin.colorHex,
+        conf: pin.conf,
+        latitude: pin.latitude,
+        longitude: pin.longitude,
+        xRatio: x.clamp(0.15, 0.85),
+        yRatio: y.clamp(0.20, 0.78),
+        elevation: pin.elevation,
+        date: pin.date,
+        locationName: pin.locationName,
+        photoPath: pin.photoPath,
+        isUserDiscovery: pin.isUserDiscovery,
+      );
+    }).toList();
   }
 
   void selectPin(MapPin pin) {

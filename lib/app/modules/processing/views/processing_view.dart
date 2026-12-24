@@ -69,11 +69,14 @@ class ProcessingView extends GetView<ProcessingController> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  'ON-DEVICE TFLITE INFERENCE · OFFLINE MODE',
-                  style: AppTypography.monoSubtitle.copyWith(
-                    color: AppColors.muted,
-                    fontSize: 9.5,
+                Obx(
+                  () => Text(
+                    controller.analysisModeLabel.value,
+                    textAlign: TextAlign.center,
+                    style: AppTypography.monoSubtitle.copyWith(
+                      color: AppColors.muted,
+                      fontSize: 9.5,
+                    ),
                   ),
                 ),
                 const SizedBox(height: AppDimensions.p24),

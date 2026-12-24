@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_compass/flutter_compass.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/theme/app_colors.dart';
@@ -113,7 +115,7 @@ class ProfileController extends GetxController {
 
   String get fullName => userFullName.value.isNotEmpty
       ? userFullName.value
-      : (currentUser?.fullName ?? 'Dr. Robiulsunyemon');
+      : (currentUser?.fullName ?? 'Operator');
 
   String get designation => userDesignation.value.isNotEmpty
       ? userDesignation.value
@@ -159,8 +161,11 @@ class ProfileController extends GetxController {
         isFaceIdEnabled.value = _storage.isFaceIdEnabled;
       });
     } else {
-      _storage.setFaceIdEnabled(newValue);
-      isFaceIdEnabled.value = newValue;
+      Get.snackbar(
+        'Face ID Unavailable',
+        'Biometric service is not ready. Try again after restarting the app.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
     }
   }
 
@@ -175,9 +180,9 @@ class ProfileController extends GetxController {
       isAutoSync.value = user.autoSync;
       userAvatarUrl.value = user.avatarUrl;
     } else {
-      userFullName.value = 'Dr. Robiulsunyemon';
-      userDesignation.value = 'Lead Exploration Geologist';
-      userCompanyName.value = 'Geo Exploration Unit';
+      userFullName.value = 'Operator';
+      userDesignation.value = 'Exploration Geologist';
+      userCompanyName.value = 'Field Unit';
     }
     userAvatarPath.value = _storage.localAvatarPath;
   }
@@ -848,18 +853,38 @@ class ProfileController extends GetxController {
                         : () async {
                             isCalibrating.value = true;
                             HapticFeedback.heavyImpact();
-                            await Future.delayed(const Duration(milliseconds: 1200));
-                            sensorAzimuth.value = 145.0;
-                            sensorPitch.value = 0.0;
-                            sensorRoll.value = 0.0;
-                            gpsAccuracy.value = 0.8;
-                            isCalibrating.value = false;
-                            Get.snackbar(
-                              AppStrings.snackCalibrationZeroedTitle,
-                              AppStrings.snackCalibrationZeroedMsg,
-                              snackPosition: SnackPosition.BOTTOM,
-                              duration: const Duration(seconds: 2),
-                            );
+                            try {
+                              final permission = await Geolocator.checkPermission();
+                              if (permission == LocationPermission.denied) {
+                                await Geolocator.requestPermission();
+                              }
+                              final pos = await Geolocator.getCurrentPosition(
+                                locationSettings: const LocationSettings(
+                                  accuracy: LocationAccuracy.high,
+                                ),
+                              );
+                              gpsAccuracy.value = pos.accuracy;
+                              final heading = await FlutterCompass.events?.first;
+                              if (heading?.heading != null) {
+                                sensorAzimuth.value = heading!.heading!;
+                              }
+                              sensorPitch.value = 0.0;
+                              sensorRoll.value = 0.0;
+                              Get.snackbar(
+                                AppStrings.snackCalibrationZeroedTitle,
+                                AppStrings.snackCalibrationZeroedMsg,
+                                snackPosition: SnackPosition.BOTTOM,
+                                duration: const Duration(seconds: 2),
+                              );
+                            } catch (_) {
+                              Get.snackbar(
+                                'Sensor Refresh Failed',
+                                'Could not read compass or GPS. Check permissions and try again.',
+                                snackPosition: SnackPosition.BOTTOM,
+                              );
+                            } finally {
+                              isCalibrating.value = false;
+                            }
                           },
                     icon: isCalibrating.value
                         ? const SizedBox(
@@ -1029,18 +1054,14 @@ class ProfileController extends GetxController {
                                 onPressed: region.isDownloading.value
                                     ? null
                                     : () async {
-                                        region.isDownloading.value = true;
-                                        for (int i = 1; i <= 10; i++) {
-                                          await Future.delayed(const Duration(milliseconds: 200));
-                                          region.downloadProgress.value = i / 10.0;
-                                        }
                                         region.isDownloading.value = false;
                                         region.isDownloaded.value = true;
+                                        region.downloadProgress.value = 1.0;
                                         Get.snackbar(
                                           AppStrings.snackOfflineMapStoredTitle,
                                           AppStrings.snackOfflineMapStoredMsg(region.name, region.size),
                                           snackPosition: SnackPosition.BOTTOM,
-                                          duration: const Duration(seconds: 2),
+                                          duration: const Duration(seconds: 3),
                                         );
                                       },
                               ),
@@ -1106,7 +1127,7 @@ class ProfileController extends GetxController {
                         ),
                       ),
                       Text(
-                        'Edge-AI Geological Mineral Classifier',
+                        'TFLite offline · Gemini + Cloud Vision online',
                         style: AppTypography.hudTicker.copyWith(
                           color: AppColors.subtle,
                           fontSize: 9.5,
@@ -1130,9 +1151,11 @@ class ProfileController extends GetxController {
                     children: [
                       _infoRow('Active On-Device Engine', neuralModelVersion.value),
                       const SizedBox(height: 8),
-                      _infoRow('Quantization Format', 'FP16 MobileNetV3 + GeoHead'),
+                      _infoRow('Offline Engine', 'On-device TFLite Float32'),
                       const SizedBox(height: 8),
-                      _infoRow('Mineral Classes', '140 African & Global Species'),
+                      _infoRow('Online Engine', 'Gemini + Cloud Vision via backend'),
+                      const SizedBox(height: 8),
+                      _infoRow('Mineral Classes', '112 classifier labels'),
                       const SizedBox(height: 8),
                       _infoRow('Status', latestModelAvailable.value ? 'Update Available (v4.3.0)' : 'Up to Date'),
                     ],
@@ -1389,7 +1412,7 @@ class ProfileController extends GetxController {
                 children: [
                   _infoRow('Neural Pipeline', 'TFLite v4.2 Geochemical'),
                   const SizedBox(height: 6),
-                  _infoRow('Security', 'AES-256 Offline Encryption'),
+                  _infoRow('Security', 'Local encrypted vault + secure token storage'),
                   const SizedBox(height: 6),
                   _infoRow('License', 'Enterprise Concession Core'),
                 ],
@@ -1473,7 +1496,7 @@ class ProfileController extends GetxController {
             ),
             const SizedBox(height: AppDimensions.p16),
             Text(
-              'Field records and mineral telemetry are encrypted locally on device. Data is only synced over secure TLS endpoints when authorized by the operator.',
+              'Field records are stored in the local encrypted vault. Session tokens are kept in platform secure storage and synced over TLS when the operator is online.',
               style: AppTypography.bodySmall.copyWith(color: AppColors.subtle, height: 1.4),
             ),
             const SizedBox(height: AppDimensions.p12),
@@ -1675,7 +1698,14 @@ class ProfileController extends GetxController {
 
   void lockSession() {
     HapticFeedback.mediumImpact();
-    Get.offAllNamed(Routes.PIN_ACCESS);
+    _storage.lockSession();
+    Get.offAllNamed(
+      Routes.PIN_ACCESS,
+      arguments: {
+        'unlock': true,
+        'email': _storage.lastEmail ?? _storage.currentUser?.email,
+      },
+    );
   }
 
   Future<void> signOut() async {
